@@ -1,0 +1,17 @@
+[project]
+name = "krea2-fast-sm75"
+description = "Per-model accelerator node for Krea 2 on NVIDIA Turing (SM75): step-hybrid INT8 attention, residual step caching, and optional fused W4A4 CUDA kernels."
+version = "0.1.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Lotargo/ComfyUI-Krea2-Fast-SM75"
+Documentation = "https://github.com/Lotargo/sm75-quant-lab"
+
+[tool.comfy]
+# Set your registered @handle from https://registry.comfy.org before running `comfy node publish`.
+# PublisherId = "<your-comfy-registry-id>"
+DisplayName = "Krea2 Fast (SM75)"
+Icon = ""

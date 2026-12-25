@@ -1,0 +1,2 @@
+# Runtime dependencies (ComfyUI, PyTorch with CUDA, comfy-kitchen)
+# are provided by the host ComfyUI installation and intentionally not reinstalled here.

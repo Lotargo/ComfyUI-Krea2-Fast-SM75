@@ -13,6 +13,10 @@ _lib.fused_silu_mul.argtypes = [_ptr, _ptr, _ptr, ctypes.c_int64, _ptr]
 _lib.fused_silu_mul.restype = ctypes.c_int
 _lib.fused_rotate_quant.argtypes = [_ptr, _ptr, _ptr, _ptr, ctypes.c_int, ctypes.c_int, _ptr]
 _lib.fused_rotate_quant.restype = ctypes.c_int
+_HAS_INT8 = hasattr(_lib, "fused_rotate_quant_int8")
+if _HAS_INT8:
+    _lib.fused_rotate_quant_int8.argtypes = [_ptr, _ptr, _ptr, _ptr, ctypes.c_int, ctypes.c_int, _ptr]
+    _lib.fused_rotate_quant_int8.restype = ctypes.c_int
 
 
 def eligible(x: torch.Tensor) -> bool:
@@ -22,8 +26,13 @@ def eligible(x: torch.Tensor) -> bool:
         and x.dtype == torch.float16
         and x.is_contiguous()
         and not x.requires_grad
+        and x.data_ptr() % 16 == 0
         and torch.cuda.get_device_capability(x.device) == (7, 5)
     )
+
+
+def has_int8_kernels() -> bool:
+    return _HAS_INT8
 
 
 def _ptr_of(x: torch.Tensor) -> int:
@@ -57,6 +66,28 @@ def rotate_quant(x: torch.Tensor, up: torch.Tensor | None = None) -> tuple[torch
         scales = torch.empty((m, 1), dtype=torch.float32, device=x.device)
         _check(
             _lib.fused_rotate_quant(
+                _ptr_of(x),
+                _ptr_of(up) if up is not None else None,
+                _ptr_of(q),
+                _ptr_of(scales),
+                m,
+                k,
+                _stream(x),
+            )
+        )
+    return q, scales
+
+
+def rotate_quant_int8(x: torch.Tensor, up: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+    assert _HAS_INT8, "fused.dll does not export fused_rotate_quant_int8; rebuild with python build.py"
+    assert eligible(x) and x.ndim == 2 and x.shape[-1] in (6144, 16384)
+    assert up is None or (x.shape[-1] == 16384 and eligible(up) and x.shape == up.shape and x.device == up.device)
+    m, k = x.shape
+    with torch.cuda.device(x.device):
+        q = torch.empty((m, k), dtype=torch.int8, device=x.device)
+        scales = torch.empty((m, 1), dtype=torch.float32, device=x.device)
+        _check(
+            _lib.fused_rotate_quant_int8(
                 _ptr_of(x),
                 _ptr_of(up) if up is not None else None,
                 _ptr_of(q),
